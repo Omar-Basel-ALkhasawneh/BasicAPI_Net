@@ -1,0 +1,181 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contacts API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        form {
+            background: #f4f4f4;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            display: block;
+            width: 100%;
+            padding: 8px;
+            margin: 10px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #4CAF50;
+            color: white;
+        }
+
+        .actions button {
+            padding: 5px 10px;
+            margin: 2px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Contact Manager</h1>
+
+    <form id="contactForm">
+        <input type="hidden" id="id">
+        <input type="text" id="username" placeholder="Name" required>
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="text" id="phone" placeholder="Phone">
+        <input type="number" id="age" placeholder="Age">
+        <button type="submit">Save</button>
+        <button type="button" id="clearBtn">Clear</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Age</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="contactList">
+        </tbody>
+    </table>
+
+    <script>
+        const api = '/api/contacts';
+        const form = document.getElementById('contactForm');
+        const idEl = document.getElementById('id');
+        const usernameEl = document.getElementById('username');
+        const emailEl = document.getElementById('email');
+        const phoneEl = document.getElementById('phone');
+        const ageEl = document.getElementById('age');
+        const clearBtn = document.getElementById('clearBtn');
+        const listEl = document.getElementById('contactList');
+
+        async function load() {
+            const res = await fetch(api);
+            const contacts = await res.json();
+            listEl.innerHTML = contacts.map(c => `
+                    <tr>
+                        <td>${c.id}</td>
+                        <td>${c.name || ''}</td>
+                        <td>${c.email || ''}</td>
+                        <td>${c.phone || ''}</td>
+                        <td>${c.age ?? ''}</td>
+                        <td class="actions">
+                            <button onclick="edit(${c.id})">Edit</button>
+                            <button onclick="removeContact(${c.id})">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                name: usernameEl.value.trim(),
+                email: emailEl.value.trim(),
+                phone: phoneEl.value.trim(),
+                age: ageEl.value ? parseInt(ageEl.value, 10) : 0
+            };
+            const id = idEl.value;
+            if (!payload.name || !payload.email) {
+                alert('Name and Email are required.');
+                return;
+            }
+            if (id) {
+                // update
+                const res = await fetch(`${api}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) alert('Update failed');
+            } else {
+                // create
+                const res = await fetch(api, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) {
+                    const msg = await res.text();
+                    alert(`Create failed: ${msg}`);
+                }
+            }
+            clearForm();
+            await load();
+        });
+
+        clearBtn.addEventListener('click', clearForm);
+
+        async function edit(id) {
+            const res = await fetch(`${api}/${id}`);
+            if (!res.ok) { alert('Not found'); return; }
+            const c = await res.json();
+            idEl.value = c.id;
+            usernameEl.value = c.name || '';
+            emailEl.value = c.email || '';
+            phoneEl.value = c.phone || '';
+            ageEl.value = c.age ?? '';
+            usernameEl.focus();
+        }
+
+        async function removeContact(id) {
+            if (!confirm('Delete this contact?')) return;
+            const res = await fetch(`${api}/${id}`, { method: 'DELETE' });
+            if (!res.ok) alert('Delete failed');
+            await load();
+        }
+
+        function clearForm() {
+            idEl.value = '';
+            form.reset();
+        }
+
+        load();
+    </script>
+</body>
+</html>
